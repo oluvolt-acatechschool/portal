@@ -3038,11 +3038,11 @@ function renderReportForTerm(term){
         <div><strong>Average</strong><br>${average.toFixed(2)}</div>
       </div>
       ` : `<div class="info">No scores have been entered for this term yet.</div>`}
-      ${extras.teacher_remark ? `<div style="margin-top:16px"><strong>Class Teacher's Remark:</strong> ${esc(extras.teacher_remark)}</div>` : ""}
-      ${extras.principal_remark ? `<div style="margin-top:8px"><strong>Principal's Remark:</strong> ${esc(extras.principal_remark)}</div>` : ""}
+      ${(() => { const auto = autoRemarks(student.id, student.full_name, average); const tr = extras.teacher_remark || auto.teacher; return `<div style="margin-top:16px"><strong>Class Teacher's Remark:</strong> ${esc(tr)}</div>`; })()}
+      ${(() => { const auto = autoRemarks(student.id, student.full_name, average); const pr = extras.principal_remark || auto.principal; return `<div style="margin-top:8px"><strong>Principal's Remark:</strong> ${esc(pr)}</div>`; })()}
       <div class="signatures">
         <div class="sig"><div style="height:45px"></div><div class="sigline">${teacherText}'s Signature</div></div>
-        <div class="sig"><div style="height:45px"></div><div class="sigline">${principalText}'s Signature</div></div>
+        <div class="sig"><div style="height:45px"><img src="${PRINCIPAL_SIGNATURE}" alt="" style="height:45px;max-width:100%"></div><div class="sigline">${principalText}'s Signature</div></div>
       </div>
     </div>
   `;
@@ -3952,56 +3952,164 @@ async function getStudentAverage(studentId){
   return total / scores.length;
 }
 
+const PRINCIPAL_SIGNATURE = "data:image/png;base64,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";
+
 const REMARK_BANDS = [
   { min: 75, teacher: [
       "An excellent result this term. {name} shows strong understanding across subjects.",
-      "Outstanding performance. {name} consistently applies themself and it shows in these results.",
-      "{name} has performed excellently this term. Keep up this standard."
+      "Outstanding performance. {name} consistently applies themself and it shows.",
+      "{name} has performed excellently this term. Keep up this standard.",
+      "A brilliant term. {name} should aim even higher next term.",
+      "{name} is a model of hard work and focus. Well done.",
+      "Exceptional results in most subjects. {name} is a credit to the class.",
+      "{name} has made a remarkable effort, and the results reflect it.",
+      "A distinguished performance. Keep building on this foundation.",
+      "{name} has excelled this term. Maintain this consistency.",
+      "Very impressive work from {name}. Continue to challenge yourself."
     ], principal: [
       "A commendable result. Well done.",
-      "Excellent standard maintained. Keep it up."
+      "Excellent standard maintained. Keep it up.",
+      "Outstanding academic performance this term.",
+      "A remarkable result. Continue in this direction.",
+      "Excellent. The school is proud of this achievement.",
+      "A very strong term. Keep up the good work.",
+      "Brilliant results. Sustain this standard.",
+      "Well deserved success. Aim higher next term.",
+      "Excellent conduct and results. Congratulations.",
+      "A distinguished term. Keep reaching for more."
     ]},
   { min: 65, teacher: [
       "A very good result. {name} is doing well and should keep pushing further.",
-      "{name} put in solid work this term, resulting in a very good overall performance.",
-      "Very good result. A little more consistency and {name} will excel."
+      "{name} put in solid work this term, resulting in a very good performance.",
+      "Very good result. A little more consistency and {name} will excel.",
+      "{name} has shown real ability this term. Keep the momentum going.",
+      "A good, steady term. Focus on the weaker subjects to improve further.",
+      "{name} is making good progress and should be proud of this term.",
+      "Very creditable work. More attention to detail will raise the grades.",
+      "A pleasing result. {name} is capable of even better results.",
+      "{name} has done well. Keep applying yourself in class and at home.",
+      "Good performance overall. Continue to build on these results."
     ], principal: [
       "Very good result. Keep working hard.",
-      "Good progress this term."
+      "Good progress this term.",
+      "A creditable performance. Keep it up.",
+      "Very good. Aim for the top grades next term.",
+      "Pleasing results. Sustain the effort.",
+      "Good work this term. Continue to improve.",
+      "A solid result. Push a little harder next term.",
+      "Very good effort. Keep the standard.",
+      "Good progress. More consistency will lift the grades.",
+      "Well done. Keep building on this term."
     ]},
   { min: 55, teacher: [
       "A good result overall. {name} can still improve with more consistent effort.",
       "{name} performed fairly well this term; more attention to weaker subjects will help.",
-      "Good effort shown. There is clear room to improve further."
+      "Good effort shown. There is clear room to improve further.",
+      "{name} has a good foundation. Regular revision will raise the results.",
+      "A satisfactory term with some good moments. Aim for more consistency.",
+      "{name} is capable and should work on the subjects that dropped.",
+      "A good result. Set clear study goals for next term.",
+      "Reasonable progress. {name} must keep studying steadily.",
+      "{name} can achieve more with focus and better preparation.",
+      "A fair-to-good term. More practice at home will help."
     ], principal: [
       "Good result. More effort is encouraged.",
-      "Satisfactory. Keep striving to do better."
+      "Satisfactory. Keep striving to do better.",
+      "A fair result. Strive for improvement.",
+      "Good, but there is room for more effort.",
+      "Satisfactory progress. Work on consistency.",
+      "A reasonable term. Aim higher next term.",
+      "Good effort. Continue to study regularly.",
+      "Satisfactory. Keep working towards higher grades.",
+      "Fair result. Greater commitment is expected.",
+      "Good term. Keep building the habit of revision."
     ]},
   { min: 45, teacher: [
       "A fair result. {name} needs to put in more effort next term.",
       "{name} can do better with more consistent study and attention in class.",
-      "Fair performance overall. More commitment is needed going forward."
+      "Fair performance overall. More commitment is needed going forward.",
+      "{name} must concentrate more in class and revise regularly.",
+      "A modest result. Better study habits will bring improvement.",
+      "{name} is capable of more and should work harder on weaker subjects.",
+      "Average performance this term. Greater effort is required.",
+      "{name} needs to complete class work and revision more consistently.",
+      "A fair term. {name} should seek help where a subject is difficult.",
+      "There is potential here. {name} must now apply it consistently."
     ], principal: [
       "Fair result. More effort is required.",
-      "Needs to work harder next term."
+      "Needs to work harder next term.",
+      "Average result. Improvement is expected.",
+      "Below the desired standard. Work harder.",
+      "A fair term. Greater commitment needed.",
+      "More focus is needed in class.",
+      "Results can be improved with effort.",
+      "Fair. Pay closer attention to studies.",
+      "Needs more consistent effort.",
+      "Satisfactory at best. Aim higher next term."
     ]},
   { min: 40, teacher: [
       "{name} needs to improve. More consistent effort and attention is required.",
       "A below average performance. {name} should devote more time to study.",
-      "There is a need for significant improvement in {name}'s academic work."
+      "There is a need for significant improvement in {name}'s academic work.",
+      "{name} must attend more closely to lessons and complete all assignments.",
+      "Weak results this term. Extra revision at home is strongly advised.",
+      "{name} should seek extra help in the subjects that are most difficult.",
+      "Below expectation. {name} needs a clear study plan for next term.",
+      "{name} has struggled this term. Support at home will make a difference.",
+      "The results show a need for much more effort from {name}.",
+      "A disappointing term. {name} must take studies more seriously."
     ], principal: [
       "Improvement is needed. Please pay closer attention to studies.",
-      "Below expectation. More effort required next term."
+      "Below expectation. More effort required next term.",
+      "Weak result. Urgent improvement is needed.",
+      "Needs much more effort. Parents should follow up at home.",
+      "Below standard. Serious study is required.",
+      "Disappointing. Greater commitment is expected.",
+      "Improve study habits without delay.",
+      "Below expectation. Work with the teachers for support.",
+      "Needs to take academics far more seriously.",
+      "Unsatisfactory. Close supervision at home is advised."
     ]},
   { min: 0, teacher: [
       "A poor result this term. {name} requires close attention and extra support.",
       "{name}'s performance is well below expectation and needs urgent improvement.",
-      "Serious improvement is required. Extra lessons are strongly recommended."
+      "Serious improvement is required. Extra lessons are strongly recommended.",
+      "{name} must urgently address the gaps in several subjects.",
+      "Very poor results. A meeting with parents is recommended.",
+      "{name} needs intensive support, revision and close monitoring.",
+      "The term was very difficult. {name} must rebuild study habits quickly.",
+      "{name} is at risk academically. Immediate action is needed.",
+      "Results are well below the school's standard. Extra tutoring is advised.",
+      "A very weak term. {name} must commit fully to the next term."
     ], principal: [
       "Poor result. Requires urgent attention.",
-      "Unsatisfactory. Parents are advised to give closer supervision at home."
+      "Unsatisfactory. Parents are advised to give closer supervision at home.",
+      "Very poor. Immediate improvement is essential.",
+      "Unacceptable standard. Urgent action required.",
+      "Well below standard. Parents must be involved.",
+      "A serious concern. Improvement must begin at once.",
+      "Very weak result. A supervised study plan is needed.",
+      "Poor. Commitment and support are essential.",
+      "Unsatisfactory performance. Follow the teachers' advice closely.",
+      "Very poor result. Work urgently to recover."
     ]}
 ];
+
+// A fixed remark for each student, chosen from their grade band. It does not change between prints.
+function remarkHash(text){
+  let h = 2166136261;
+  for(const ch of text){ h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+function autoRemarks(studentId, fullName, average){
+  const band = REMARK_BANDS.find(b => average >= b.min) || REMARK_BANDS[REMARK_BANDS.length - 1];
+  const first = (fullName || "").split(" ")[0] || "The student";
+  const avgKey = Math.round(average);
+  const t = band.teacher[remarkHash(`T|${studentId}|${avgKey}`) % band.teacher.length];
+  const p = band.principal[remarkHash(`P|${studentId}|${avgKey}`) % band.principal.length];
+  return { teacher: t.replace(/\{name\}/g, first), principal: p.replace(/\{name\}/g, first) };
+}
 
 function pick(arr){ return arr[Math.floor(Math.random() * arr.length)]; }
 
@@ -4089,8 +4197,9 @@ $("reportBtn").onclick = async function(){
 
   const daysPresent = $("daysPresent").value;
   const totalDays = $("totalDays").value;
-  const teacherRemark = $("teacherRemark").value.trim();
-  const principalRemark = $("principalRemark").value.trim();
+  const autoR = autoRemarks(student.id, student.full_name, average);
+  const teacherRemark = $("teacherRemark").value.trim() || autoR.teacher;
+  const principalRemark = $("principalRemark").value.trim() || autoR.principal;
 
   const attendanceHTML = (daysPresent !== "" || totalDays !== "")
     ? `<div><strong>Attendance:</strong> ${esc(daysPresent || "-")} / ${esc(totalDays || "-")} days present</div>`
@@ -4139,7 +4248,7 @@ $("reportBtn").onclick = async function(){
       ${principalRemark ? `<div style="margin-top:8px"><strong>Principal's Remark:</strong> ${esc(principalRemark)}</div>` : ""}
       <div class="signatures">
         <div class="sig"><div style="height:45px"></div><div class="sigline">${teacherText}'s Signature</div></div>
-        <div class="sig"><div style="height:45px"></div><div class="sigline">${principalText}'s Signature</div></div>
+        <div class="sig"><div style="height:45px"><img src="${PRINCIPAL_SIGNATURE}" alt="" style="height:45px;max-width:100%"></div><div class="sigline">${principalText}'s Signature</div></div>
       </div>
     </div>
   `;
