@@ -673,6 +673,7 @@ h2,h3{color:var(--nav);margin-top:0}
         <div class="dashboard-card nav-card" data-view="ranges"><div style="font-size:26px">🎯</div>Simulation Ranges</div>
         <div class="dashboard-card nav-card" data-view="reports"><div style="font-size:26px">📄</div>Reports</div>
         <div class="dashboard-card nav-card" data-view="history"><div style="font-size:26px">🕘</div>History</div>
+        <div class="dashboard-card nav-card" data-view="publishsave"><div style="font-size:26px">📤</div>Publish &amp; Save</div>
         <div class="dashboard-card nav-card" data-view="exams"><div style="font-size:26px">🖊️</div>Exams</div>
         <div class="dashboard-card nav-card" data-view="cbt"><div style="font-size:26px">💻</div>CBT Practice</div>
         <div class="dashboard-card nav-card" data-view="notices"><div style="font-size:26px">📢</div>Notices</div>
@@ -724,8 +725,49 @@ h2,h3{color:var(--nav);margin-top:0}
     </section>
 
     <!-- STUDENTS -->
+    <section id="publishsaveView" class="panel view hidden">
+      <h2>Publish and Save</h2>
+      <div class="info" style="margin-bottom:10px">
+        Publishing saves each student's result to their record: the scores, remarks, attendance and date.
+        That saved copy is what the student sees in their portal and what appears on their profile in Students.
+      </div>
+      <div class="subcard">
+        <h3>Publish and save results</h3>
+        <div class="info">
+          Students only see a term's results in their portal once you Publish it here — for the
+          current session and term shown on your Dashboard. Unpublish to pull a result back (this
+          never deletes the actual saved scores, only what the student can see).
+        </div>
+        <div class="formgrid">
+          <div class="field">
+            <label for="publishClassSelect">Class</label>
+            <select id="publishClassSelect"></select>
+          </div>
+        </div>
+        <div class="row" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+          <button id="publishAllBtn" class="btn success">Publish all students in this class</button>
+          <button id="publishEveryBtn" class="btn primary">Publish all classes</button>
+          <button id="unpublishAllBtn" class="btn secondary">Unpublish all</button>
+        </div>
+        <div id="publishList" style="margin-top:14px"></div>
+      </div>
+
+    </section>
+
     <section id="studentsView" class="panel view hidden">
       <h2>Student Management</h2>
+
+      <div class="subcard">
+        <h3>Saved Results (student profile)</h3>
+        <div class="formgrid">
+          <div class="field">
+            <label for="profileStudent">Student</label>
+            <select id="profileStudent"><option value="">Choose student</option></select>
+          </div>
+        </div>
+        <div id="profileResults" style="margin-top:10px"><div class="empty">Choose a student to see their saved results.</div></div>
+      </div>
+
 
       <div class="subcard" style="margin-bottom:14px">
         <h3>Portal Restriction</h3>
@@ -939,27 +981,6 @@ h2,h3{color:var(--nav);margin-top:0}
     <!-- HISTORY -->
     <section id="historyView" class="panel view hidden">
       <h2>Score Change History</h2>
-
-      <div class="subcard">
-        <h3>Publish Results to Student Portals</h3>
-        <div class="info">
-          Students only see a term's results in their portal once you Publish it here — for the
-          current session and term shown on your Dashboard. Unpublish to pull a result back (this
-          never deletes the actual saved scores, only what the student can see).
-        </div>
-        <div class="formgrid">
-          <div class="field">
-            <label for="publishClassSelect">Class</label>
-            <select id="publishClassSelect"></select>
-          </div>
-        </div>
-        <div class="row" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
-          <button id="publishAllBtn" class="btn success">Publish all students in this class</button>
-          <button id="publishEveryBtn" class="btn primary">Publish all classes</button>
-          <button id="unpublishAllBtn" class="btn secondary">Unpublish all</button>
-        </div>
-        <div id="publishList" style="margin-top:14px"></div>
-      </div>
 
       <div class="subcard" style="margin-top:16px">
         <h3>Offline Copy (for when the internet is down)</h3>
@@ -3157,6 +3178,7 @@ function showView(name){
   if(name === "reports") { updateStudentSelect(); loadExtrasForSelectedStudent(); }
   if(name === "ranges") renderRanges();
   if(name === "history") { renderHistory(); refreshPublishClasses(); renderBatches(); offShowStatus(); }
+  if(name === "publishsave") { refreshPublishClasses(); }
   if(name === "exams") { renderExamClassBox(); updateExamSubjectSelect(); renderExamList().then(applyExamFilters); }
   if(name === "cbt") { updateCbtSubjectSelect(); renderCbtList(); }
   if(name === "notices") renderNoticesAdmin();
@@ -3855,42 +3877,110 @@ $("simulateBtn").onclick = function(){
 };
 
 $("saveScoresBtn").onclick = async function(){
-  const classId = Number($("classSelectScores").value);
-  const students = cache.students.filter(s => s.class_id === classId);
-  const demoIds = new Set(students.filter(s => s.is_demo).map(s => s.id));
+  const btn = $("saveScoresBtn");
+  const status = $("scoresStatus");
+  btn.disabled = true;
+  const showStatus = (text) => { status.textContent = text; status.classList.remove("hidden"); };
+  showStatus("Saving scores…");
+  try {
+    const classId = Number($("classSelectScores").value);
+    if(!classId){ showStatus("Choose a class first."); toast("Choose a class first."); return; }
+    const students = cache.students.filter(s => s.class_id === classId);
+    const demoIds = new Set(students.filter(s => s.is_demo).map(s => s.id));
 
-  const rows = [];
-  document.querySelectorAll(".ca-input").forEach(caInput => {
-    const studentId = Number(caInput.dataset.student);
-    const subjectId = Number(caInput.dataset.subject);
-    const examInput = document.querySelector(`.exam-input[data-student="${studentId}"][data-subject="${subjectId}"]`);
-    const ca = caInput.value === "" ? null : Number(caInput.value);
-    const exam = examInput.value === "" ? null : Number(examInput.value);
-    if(ca === null && exam === null) return; // skip empty
-
-    // Detect if this looks like a simulated value we just generated vs a hand-typed one:
-    // we can't perfectly tell apart, so we tag by student type — real students are
-    // always saved as 'manual' regardless (simulation is blocked for them anyway).
-    const source = demoIds.has(studentId) ? "simulated" : "manual";
-
-    rows.push({
-      student_id: studentId, subject_id: subjectId,
-      session: cache.settings.session, term: cache.settings.term,
-      ca, exam, source
+    const rows = [];
+    document.querySelectorAll(".ca-input").forEach(caInput => {
+      const studentId = Number(caInput.dataset.student);
+      const subjectId = Number(caInput.dataset.subject);
+      const examInput = document.querySelector(`.exam-input[data-student="${studentId}"][data-subject="${subjectId}"]`);
+      if(!examInput) return;
+      const ca = caInput.value === "" ? null : Number(caInput.value);
+      const exam = examInput.value === "" ? null : Number(examInput.value);
+      if(ca === null && exam === null) return; // nothing typed: leave it blank
+      const source = demoIds.has(studentId) ? "simulated" : "manual";
+      rows.push({
+        student_id: studentId, subject_id: subjectId,
+        session: cache.settings.session, term: cache.settings.term,
+        ca, exam, source
+      });
     });
-  });
 
-  if(rows.length === 0){ toast("No scores to save."); return; }
+    if(rows.length === 0){ showStatus("No scores to save. Type a score first."); toast("No scores to save."); return; }
 
-  const { error } = await supa.from("scores")
-    .upsert(rows, { onConflict: "student_id,subject_id,session,term" });
+    const { error } = await supa.from("scores")
+      .upsert(rows, { onConflict: "student_id,subject_id,session,term" });
 
-  if(error){ toast(error.message); return; }
-
-  $("scoresStatus").textContent = `Saved ${rows.length} score(s).`;
-  $("scoresStatus").classList.remove("hidden");
-  updateDashboard();
+    if(error){
+      showStatus("Save failed: " + error.message);
+      toast(error.message);
+      return;
+    }
+    showStatus(`Saved ${rows.length} score(s).`);
+    toast(`Saved ${rows.length} score(s).`);
+    updateDashboard();
+  } catch (err) {
+    const msg = "Save failed: " + (err && err.message ? err.message : String(err));
+    showStatus(msg);
+    toast(msg);
+  } finally {
+    btn.disabled = false;
+  }
 };
+
+/* ================= STUDENT PROFILE: SAVED RESULTS ================= */
+function fillProfileStudents(){
+  const current = $("profileStudent").value;
+  const list = cache.students.slice().sort((x, y) => x.full_name.localeCompare(y.full_name));
+  $("profileStudent").innerHTML = '<option value="">Choose student</option>' +
+    list.map(x => `<option value="${x.id}">${esc(x.full_name)} (${esc(x.admission_no)})</option>`).join("");
+  if(current) $("profileStudent").value = current;
+}
+["pointerdown", "focus"].forEach(ev => $("profileStudent").addEventListener(ev, fillProfileStudents));
+
+async function loadStudentProfile(){
+  const box = $("profileResults");
+  const studentId = Number($("profileStudent").value);
+  if(!studentId){
+    box.innerHTML = '<div class="empty">Choose a student to see their saved results.</div>';
+    return;
+  }
+  box.innerHTML = '<div class="empty">Loading…</div>';
+
+  const { data, error } = await supa.from("result_snapshots")
+    .select("session,term,frozen_at,average,scores,extras")
+    .eq("student_id", studentId)
+    .order("session", { ascending: false })
+    .order("term");
+  if(error){ box.innerHTML = `<div class="empty">${esc(error.message)}</div>`; return; }
+  if(!data || data.length === 0){
+    box.innerHTML = '<div class="empty">No saved results yet. A result appears here once it is published.</div>';
+    return;
+  }
+
+  box.innerHTML = data.map(r => {
+    const ex = r.extras || {};
+    const avg = r.average != null ? Number(r.average).toFixed(2) : "-";
+    const saved = r.frozen_at ? new Date(r.frozen_at).toLocaleString() : "-";
+    const rows = (r.scores || []).map(sc =>
+      `<tr><td style="text-align:left">${esc(sc.subject)}</td><td>${esc(sc.ca)}</td><td>${esc(sc.exam)}</td><td>${esc(sc.total)}</td></tr>`
+    ).join("");
+    return `
+      <div class="subcard" style="margin-top:12px">
+        <strong>${esc(r.session)} · ${esc(r.term)}</strong>
+        <div class="info">Saved ${esc(saved)} · Average ${esc(avg)}</div>
+        <div class="table-wrap" style="margin-top:8px">
+          <table class="data">
+            <thead><tr><th>Subject</th><th>CA / 40</th><th>Exam / 60</th><th>Total / 100</th></tr></thead>
+            <tbody>${rows || '<tr><td colspan="4" class="empty">No scores</td></tr>'}</tbody>
+          </table>
+        </div>
+        <div style="margin-top:8px"><strong>Attendance:</strong> ${esc(ex.days_present ?? "-")} / ${esc(ex.total_days ?? "-")} days present</div>
+        <div><strong>Class teacher:</strong> ${esc(ex.teacher_remark || "-")}</div>
+        <div><strong>Principal:</strong> ${esc(ex.principal_remark || "-")}</div>
+      </div>`;
+  }).join("");
+}
+$("profileStudent").onchange = loadStudentProfile;
 
 /* ================= REPORTS ================= */
 function updateStudentSelect(){
@@ -3941,9 +4031,11 @@ $("saveExtrasBtn").onclick = async function(){
   toast("Attendance and remarks saved.");
 };
 
-// A subject counts only if a CA or exam was entered. A typed zero counts; a blank does not.
+// A subject counts only when both CA and exam are entered. A typed zero counts; a blank does not.
 function isScored(sc){
-  return !!sc && ((sc.ca !== null && sc.ca !== undefined) || (sc.exam !== null && sc.exam !== undefined));
+  return !!sc
+    && sc.ca !== null && sc.ca !== undefined
+    && sc.exam !== null && sc.exam !== undefined;
 }
 function scoredTotal(sc){
   return (Number(sc.ca) || 0) + (Number(sc.exam) || 0);
@@ -4520,8 +4612,9 @@ async function renderBatches(){
 }
 
 async function approveBatch(id){
-  const { data: batch, error } = await supa.from("score_batches").select("*").eq("id", id).single();
+  const { data: batch, error } = await supa.from("score_batches").select("*").eq("id", id).maybeSingle();
   if(error){ toast(error.message); return; }
+  if(!batch){ toast("This batch is no longer waiting. The list has been refreshed."); renderBatches(); return; }
   if(batch.status !== "pending"){ toast("This batch has already been handled."); renderBatches(); return; }
 
   const rows = (batch.payload || []).map(p => ({
